@@ -15,7 +15,7 @@ public record LeaveRequestResponse(
         int days,
         LeaveStatus status,
         String decisionReason,
-        String decideBy,
+        String decidedBy,
         LocalDateTime createdAt,
         LocalDateTime decidedAt) {
 
@@ -29,7 +29,7 @@ public record LeaveRequestResponse(
                 r.getDays(),
                 r.getStatus(),
                 r.getDecisionReason(),
-                r.getDecideBy() == null ? null : r.getDecideBy().getFullName(),
+                r.getDecidedBy() == null ? null : r.getDecidedBy().getFullName(),
                 r.getCreatedAt(),
                 r.getDecidedAt());
     }
