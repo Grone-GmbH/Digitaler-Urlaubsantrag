@@ -3,6 +3,7 @@ package de.grone.urlaubsAntrag.repository;
 import de.grone.urlaubsAntrag.model.AppUser;
 import de.grone.urlaubsAntrag.model.LeaveRequest;
 import de.grone.urlaubsAntrag.model.LeaveStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,9 +14,18 @@ import java.util.List;
 
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long> {
 
+    // @EntityGraph: lädt Azubi und Ausbilder gleich mit (vermeidet viele Einzelabfragen)
+    @EntityGraph(attributePaths = {"trainee", "decidedBy"})
     List<LeaveRequest> findByTraineeOrderByCreatedAtDesc(AppUser trainee);
 
+    @EntityGraph(attributePaths = {"trainee", "decidedBy"})
+    List<LeaveRequest> findByTraineeAndStatusOrderByCreatedAtDesc(AppUser trainee, LeaveStatus status);
+
+    @EntityGraph(attributePaths = {"trainee", "decidedBy"})
     List<LeaveRequest> findAllByOrderByCreatedAtDesc();
+
+    @EntityGraph(attributePaths = {"trainee", "decidedBy"})
+    List<LeaveRequest> findByStatusOrderByCreatedAtDesc(LeaveStatus status);
 
     /** Zählt Anträge des Azubis, die sich mit dem Zeitraum überschneiden. */
     @Query("select count(r) from LeaveRequest r "

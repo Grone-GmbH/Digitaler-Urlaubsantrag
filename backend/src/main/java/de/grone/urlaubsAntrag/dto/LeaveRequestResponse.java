@@ -29,7 +29,7 @@ public record LeaveRequestResponse(
                 r.getDays(),
                 r.getStatus(),
                 r.getDecisionReason(),
-                r.getDecidedBy() == null ? null : r.getDecidedBy().getFullName(),
+                r.getDecideBy() == null ? null : r.getDecideBy().getFullName(),
                 r.getCreatedAt(),
                 r.getDecidedAt());
     }

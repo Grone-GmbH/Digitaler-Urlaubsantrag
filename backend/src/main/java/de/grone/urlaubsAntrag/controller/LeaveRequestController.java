@@ -27,7 +27,7 @@ import java.security.Principal;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/leave/request")
+@RequestMapping("/api/leave-requests")   // laut Projektarbeitsblatt
 @Tag(name = "Urlaubsanträge")
 @SecurityRequirement(name = "bearerAuth")
 public class LeaveRequestController {
@@ -72,7 +72,7 @@ public class LeaveRequestController {
     }
 
     @PutMapping("/{id}/reject")
-    @PreAuthorize("hasRole('TRAINEE')")
+    @PreAuthorize("hasRole('TRAINER')")   // vorher fälschlich TRAINEE
     @Operation(summary = "Antrag ablehnen (Ausbilder), Begründung Pflicht")
     public LeaveRequestResponse reject(@PathVariable Long id,
                                        @Valid @RequestBody RejectRequest body,

@@ -10,7 +10,6 @@ import de.grone.urlaubsAntrag.model.AppUser;
 import de.grone.urlaubsAntrag.model.LeaveRequest;
 import de.grone.urlaubsAntrag.model.LeaveStatus;
 import de.grone.urlaubsAntrag.model.Role;
-import de.grone.urlaubsAntrag.repository.AppUserRepository;
 import de.grone.urlaubsAntrag.repository.LeaveRequestRepository;
 import de.grone.urlaubsAntrag.util.WorkingDays;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,33 +24,38 @@ import java.util.List;
 @Transactional
 public class LeaveRequestService {
 
-    private final AppUserRepository users;
+    private final CurrentUserService currentUserService;
     private final LeaveRequestRepository requests;
     private final LeaveBalanceService balanceService;
 
-    public LeaveRequestService(AppUserRepository users, LeaveRequestRepository requests,
+    public LeaveRequestService(CurrentUserService currentUserService, LeaveRequestRepository requests,
                                LeaveBalanceService balanceService) {
-        this.users = users;
+        this.currentUserService = currentUserService;
         this.requests = requests;
         this.balanceService = balanceService;
     }
 
-    /** Azubis sehen nur ihre eigenen Anträge, Ausbilder und Administratoren alle. */
+    /** Azubis sehen nur ihre eigenen Anträge, Ausbilder und Administratoren alle. Der Statusfilter ist optional. */
     @Transactional(readOnly = true)
     public List<LeaveRequestResponse> list(String username, LeaveStatus status) {
-        AppUser current = loadUser(username);
-        List<LeaveRequest> result = (current.getRole() == Role.TRAINEE)
-                ? requests.findByTraineeOrderByCreatedAtDesc(current)
-                : requests.findAllByOrderByCreatedAtDesc();
-        return result.stream()
-                .filter(r -> status == null || r.getStatus() == status)
-                .map(LeaveRequestResponse::from)
-                .toList();
+        AppUser current = currentUserService.load(username);
+
+        List<LeaveRequest> result;
+        if (current.getRole() == Role.TRAINEE) {
+            result = (status == null)
+                    ? requests.findByTraineeOrderByCreatedAtDesc(current)
+                    : requests.findByTraineeAndStatusOrderByCreatedAtDesc(current, status);
+        } else {
+            result = (status == null)
+                    ? requests.findAllByOrderByCreatedAtDesc()
+                    : requests.findByStatusOrderByCreatedAtDesc(status);
+        }
+        return result.stream().map(LeaveRequestResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
     public LeaveRequestResponse get(Long id, String username) {
-        AppUser current = loadUser(username);
+        AppUser current = currentUserService.load(username);
         LeaveRequest request = findRequest(id);
         if (current.getRole() == Role.TRAINEE && !request.getTrainee().getId().equals(current.getId())) {
             throw new AccessDeniedException("Nur eigene Anträge dürfen angezeigt werden");
@@ -60,7 +64,7 @@ public class LeaveRequestService {
     }
 
     public LeaveRequestResponse create(String username, CreateLeaveRequest dto) {
-        AppUser trainee = loadUser(username);
+        AppUser trainee = currentUserService.load(username);
         LocalDate start = dto.startDate();
         LocalDate end = dto.endDate();
 
@@ -102,7 +106,7 @@ public class LeaveRequestService {
 
     /** Azubi zieht einen noch nicht bearbeiteten eigenen Antrag zurück. */
     public LeaveRequestResponse withdraw(Long id, String username) {
-        AppUser current = loadUser(username);
+        AppUser current = currentUserService.load(username);
         LeaveRequest request = findRequest(id);
         if (!request.getTrainee().getId().equals(current.getId())) {
             throw new AccessDeniedException("Nur eigene Anträge dürfen zurückgezogen werden");
@@ -116,7 +120,7 @@ public class LeaveRequestService {
     }
 
     private LeaveRequestResponse decide(Long id, String username, LeaveStatus newStatus, String reason) {
-        AppUser trainer = loadUser(username);
+        AppUser trainer = currentUserService.load(username);
         LeaveRequest request = findRequest(id);
         if (request.getStatus() != LeaveStatus.PENDING) {
             throw new ConflictException("Der Antrag wurde bereits bearbeitet (Status: " + request.getStatus() + ")");
@@ -126,11 +130,6 @@ public class LeaveRequestService {
         request.setDecidedBy(trainer);
         request.setDecidedAt(LocalDateTime.now());
         return LeaveRequestResponse.from(requests.save(request));
-    }
-
-    private AppUser loadUser(String username) {
-        return users.findByUsername(username)
-                .orElseThrow(() -> new AccessDeniedException("Benutzer existiert nicht mehr"));
     }
 
     private LeaveRequest findRequest(Long id) {
